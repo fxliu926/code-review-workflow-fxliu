@@ -19,6 +19,8 @@ from ui.app import render_orchestration
 from ui.workbench import (
     NODE_SPECS,
     STAGES,
+    WORKBENCH_CSS,
+    WORKBENCH_JS,
     WORLD_H,
     WORLD_W,
     build_model,
@@ -109,7 +111,13 @@ def test_workbench_html_contains_all_live_regions(mock_run):
     assert 'data-ow-action="zoom-in"' in out
     assert 'data-ow-action="zoom-out"' in out
     assert 'data-ow-action="fullscreen"' in out
+    assert 'data-ow-action="reset-layout"' in out
     assert 'data-ow-action="toggle-side"' in out
+    assert "拖动节点调整位置（连线跟随）" in out
+    assert "dynamicRoute" in WORKBENCH_JS
+    assert "resetLayout" in WORKBENCH_JS
+    assert "pointermove" in WORKBENCH_JS
+    assert ".ow-node.is-dragging" in WORKBENCH_CSS
     assert 'data-used="1"' in out
     assert "运行现场" in out and "输入与上下文" in out and "运行产物" in out
     assert "编码 Agent" in out and "问题合并器" in out and "防抄袭清洗" in out
