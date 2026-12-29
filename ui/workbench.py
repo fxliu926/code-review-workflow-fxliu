@@ -759,7 +759,7 @@ def _node_html(node: dict) -> str:
         f'data-title="{_esc(node["title"])}" data-sub="{_esc(node["sub"])}" '
         f'data-kind="{_esc(node["tag"])}" data-metric="{_esc(node["metric"])}" '
         f'data-detail="{_esc(node["detail"])}" '
-        'title="拖动调整位置，点击查看详情" '
+        'title="只读视图 · 点击查看详情" '
         f'aria-label="{_esc(node["title"])}，{_esc(node["sub"])}，{_esc(node["metric"])}">'
         f'<span class="ow-node-head"><span class="ow-node-icon">{_icon(node["kind"])}</span>'
         f'<span class="ow-node-title">{_esc(node["title"])}</span>'
@@ -820,18 +820,14 @@ def render_workbench(config: dict, records: list = None, state: dict = None,
         f'<div class="ow-tool-list">{tools_html}</div></div>'
     )
 
-    rail_buttons = [
-        ("overview", "grid", "总览", "overview"),
-        ("review", "layers", "阶段聚焦", "review"),
-        ("test", "test", "测试闭环", "test"),
-        ("delivery", "package", "交付与产物", "delivery"),
-    ]
-    rail_buttons.append(("fit", "review", "适应画布", "fit"))
     rail_html = "".join(
-        f'<button type="button" class="ow-rail-btn{" is-active" if key == "overview" else ""}" '
-        f'data-ow-focus="{focus}" title="{_esc(title)}" aria-label="{_esc(title)}">'
-        f'{_rail_icon(icon)}</button>'
-        for key, icon, title, focus in rail_buttons
+        f'<span class="ow-rail-btn ow-rail-static{" is-active" if key == "overview" else ""}" '
+        f'title="{_esc(title)}" aria-hidden="true">{_rail_icon(icon)}</span>'
+        for key, icon, title in [
+            ("overview", "grid", "总览"),
+            ("review", "layers", "阶段"),
+            ("test", "test", "测试"),
+        ]
     )
 
     state_cls = top["state_kind"]
@@ -847,8 +843,7 @@ def render_workbench(config: dict, records: list = None, state: dict = None,
         f'<span class="ow-mode is-{_esc(top["mode_key"])}"><i></i>{_esc(top["mode"])}</span>'
         f'<div class="ow-top-metrics">{top_chips}</div>'
         '<div class="ow-top-actions">'
-        '<span class="ow-save-note">自动保存 · trace</span>'
-        '<button type="button" class="ow-top-btn" data-ow-action="fit">适应画布</button>'
+        '<span class="ow-static-badge" title="只读 · 布局固定">只读</span>'
         '</div></div>'
         '<button type="button" class="ow-side-tab" data-ow-action="toggle-side" '
         'title="展开 / 收起运行现场">运行现场</button>'
@@ -860,7 +855,7 @@ def render_workbench(config: dict, records: list = None, state: dict = None,
         f'title="运行现场" aria-label="打开运行现场侧栏">{_rail_icon("package")}</button></div>'
         '<div class="ow-rail-foot"><span class="ow-rail-dot"></span><span>LOCAL</span></div></aside>'
 
-        '<main class="ow-viewport" tabindex="0" aria-label="可缩放的任务编排画布">'
+        '<main class="ow-viewport" aria-label="只读任务编排画布">'
         '<div class="ow-world" data-ow-world>'
         f'<div class="ow-grid"></div>'
         f'{stages_html}'
@@ -884,18 +879,8 @@ def render_workbench(config: dict, records: list = None, state: dict = None,
         '<div class="ow-detail-body" data-ow-detail-body>点击任意节点查看它实际做了什么。</div>'
         '</div>'
 
-        '<div class="ow-hint">拖动节点调整位置（连线跟随） · 拖动空白处平移 · Ctrl + 滚轮缩放</div>'
-        '<div class="ow-toolbar" role="toolbar" aria-label="画布缩放与视图控制">'
-        '<button type="button" data-ow-action="zoom-out" aria-label="缩小">−</button>'
-        '<span class="ow-zoom" data-ow-zoom>100%</span>'
-        '<button type="button" data-ow-action="zoom-in" aria-label="放大">+</button>'
-        '<i></i>'
-        '<button type="button" class="ow-tb-text" data-ow-action="fit">适应</button>'
-        '<button type="button" class="ow-tb-text" data-ow-action="actual">1:1</button>'
-        '<button type="button" class="ow-tb-text" data-ow-action="reset-layout">重置布局</button>'
-        '<button type="button" class="ow-tb-text" data-ow-action="fullscreen">全屏</button>'
-        '<span class="ow-view-pill">工作视图</span>'
-        '</div>'
+        '<div class="ow-hint">静态编排视图 · 点击节点看详情 · 布局固定不可拖动</div>'
+        '<div class="ow-static-pill">静态工作视图 · 只读</div>'
         '</main>'
 
         f'<aside class="ow-side"><div class="ow-side-heading"><span>运行现场</span>'

@@ -110,6 +110,10 @@
   color: #1d4ed8 !important; font-size: 10px !important; font-weight: 600;
 }
 .ow-top-btn:hover { background: #dbeafe !important; }
+.ow-static-badge {
+  padding: 4px 9px; border-radius: 8px; color: #475569; background: #f1f5f9;
+  border: 1px solid #dbe3ee; font-size: 9px; font-weight: 600; white-space: nowrap;
+}
 
 /* ---------- workspace body ---------- */
 .ow-body {
@@ -151,9 +155,8 @@
 .ow-viewport {
   position: relative; min-width: 0; overflow: hidden; outline: none;
   background: #f5f8fc;
-  cursor: grab; user-select: none;
+  cursor: default; user-select: none;
 }
-.ow-viewport.is-panning { cursor: grabbing; }
 .ow-world {
   position: absolute; left: 0; top: 0; width: 900px; height: 700px;
   transform-origin: 0 0; will-change: transform;
@@ -222,7 +225,7 @@
   color: var(--ow-text) !important;
   box-shadow: 0 3px 9px rgba(30, 64, 115, .08), 0 1px 2px rgba(30, 64, 115, .05);
   transition: border-color .16s ease, box-shadow .16s ease, background .16s ease, opacity .16s ease;
-  cursor: grab; user-select: none; touch-action: none;
+  cursor: pointer; user-select: none;
 }
 .ow-node:hover {
   border-color: #60a5fa !important;
@@ -231,12 +234,6 @@
 }
 .ow-node:focus-visible { outline: 2px solid var(--ow-blue); outline-offset: 2px; z-index: 6; }
 .ow-node.is-selected { border-color: #2563eb !important; box-shadow: 0 0 0 2px rgba(37, 99, 235, .16), 0 8px 18px rgba(37, 99, 235, .12); z-index: 6; }
-.ow-node.is-dragging {
-  transition: none !important; cursor: grabbing !important; opacity: 1 !important;
-  border-color: #2563eb !important; z-index: 20 !important;
-  box-shadow: 0 16px 34px rgba(37, 99, 235, .24), 0 0 0 3px rgba(37, 99, 235, .12) !important;
-}
-.ow-shell.is-node-dragging .ow-node:not(.is-dragging) { transition: none; }
 .ow-kind-agent { background: linear-gradient(150deg, #fcfaff, #ffffff) !important; border-color: #d8cff0 !important; }
 .ow-node-head { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .ow-node-icon {
@@ -447,6 +444,12 @@
   margin-left: 4px; padding: 4px 7px; border-radius: 7px; color: #1d4ed8;
   background: #eff6ff; border: 1px solid #bfdbfe;
   font-size: 9px; font-weight: 600;
+}
+.ow-static-pill {
+  position: absolute; left: 50%; bottom: 13px; transform: translateX(-50%); z-index: 16;
+  padding: 5px 11px; border-radius: 999px; color: #475569; background: rgba(255, 255, 255, .95);
+  border: 1px solid #cbd5e1; box-shadow: 0 6px 18px rgba(30, 64, 115, .12);
+  font-size: 9px; font-weight: 600; white-space: nowrap; pointer-events: none;
 }
 .ow-shell:fullscreen { width: 100vw; height: 100vh; border: none; border-radius: 0; }
 .ow-shell:fullscreen .ow-body { flex: 1; }

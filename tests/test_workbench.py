@@ -107,17 +107,18 @@ def test_workbench_html_contains_all_live_regions(mock_run):
     assert out.count('data-stage="') == 7
     assert 'data-ow-root' in out
     assert 'data-article' not in out
-    assert 'data-ow-detail' in out and 'data-ow-zoom' in out
-    assert 'data-ow-action="zoom-in"' in out
-    assert 'data-ow-action="zoom-out"' in out
-    assert 'data-ow-action="fullscreen"' in out
-    assert 'data-ow-action="reset-layout"' in out
+    assert 'data-ow-detail' in out
+    assert 'data-ow-zoom' not in out
+    assert 'data-ow-action="zoom-in"' not in out
+    assert 'data-ow-action="zoom-out"' not in out
+    assert 'data-ow-action="reset-layout"' not in out
+    assert 'title="只读 · 布局固定"' in out
     assert 'data-ow-action="toggle-side"' in out
-    assert "拖动节点调整位置（连线跟随）" in out
-    assert "dynamicRoute" in WORKBENCH_JS
-    assert "resetLayout" in WORKBENCH_JS
-    assert "pointermove" in WORKBENCH_JS
-    assert ".ow-node.is-dragging" in WORKBENCH_CSS
+    assert "静态编排视图 · 点击节点看详情 · 布局固定不可拖动" in out
+    assert "pointerdown" not in WORKBENCH_JS
+    assert "pointermove" not in WORKBENCH_JS
+    assert "dynamicRoute" not in WORKBENCH_JS
+    assert "cursor: grab" not in WORKBENCH_CSS
     assert 'data-used="1"' in out
     assert "运行现场" in out and "输入与上下文" in out and "运行产物" in out
     assert "编码 Agent" in out and "问题合并器" in out and "防抄袭清洗" in out
