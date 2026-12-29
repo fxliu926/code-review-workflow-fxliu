@@ -8,3 +8,5 @@ pip-*
 .workbuddy/
 pytest-of-*
 runs/
+*.zip
+*.sha256.txt

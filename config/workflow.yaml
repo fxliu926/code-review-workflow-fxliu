@@ -43,6 +43,14 @@ nodes:
     retries: 0
     on_error: skip
 
+  # 修复既接在"审查未通过"后面，也接在"测试失败"后面；它改完代码回到 analyze。
+  # 在文件里放在 test 之前，只是为了让自动编排图保持从左到右的阅读顺序。
+  - id: fix
+    agent: fixer
+    next: analyze
+    retries: 1
+    on_error: abort
+
   # 单元测试：审查判断的是"代码写得对不对"（读代码），
   # 测试验证的是"代码跑起来对不对"（真执行），两件事不能互相替代。
   # 用 get() 而不是直接写 tests_passed：本节点一旦被 skip，
@@ -58,9 +66,3 @@ nodes:
       - when: "not get('tests_passed', False) and not get('test_script_broken', True) and round < 3"
         goto: fix
       - goto: done
-
-  - id: fix
-    agent: fixer
-    next: analyze
-    retries: 1
-    on_error: abort

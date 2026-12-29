@@ -24,8 +24,10 @@ from agents.aggregator import merge_issues
 from agents.coder import coder_agent
 from agents.fixer import fixer_agent
 from agents.linter import linter_agent
+from agents.mock import DEMO_REQUIREMENT, build_mock_registry
 from agents.reviewer import reviewer_agent
 from agents.tester import tester_agent
+from ui.workbench import WORKBENCH_CSS, WORKBENCH_JS, render_workbench
 from workflow.engine import WorkflowEngine
 from workflow.psp import PHASE_COLORS, PHASE_ORDER, DefectLog, summarize
 from workflow.trace import Trace
@@ -127,49 +129,60 @@ def load_config() -> dict:
         return yaml.safe_load(f) or {}
 
 
+def render_orchestration(records: list = None, state: dict = None,
+                         running: bool = False, meta: dict = None) -> str:
+    """任务编排工作台：YAML 提供配置，Trace / State 提供本次运行事实。"""
+    try:
+        return render_workbench(load_config(), records or [], state=state,
+                                running=running, meta=meta or {})
+    except Exception as e:  # 工作台挂了也不该让运行结果丢失
+        return f'<div class="hint">任务编排工作台渲染失败：{esc(type(e).__name__)}: {esc(e)}</div>'
+
+
 CUSTOM_CSS = """
 :root {
-  --bg: #0d1117; --card: #161b22; --card2: #0d1117;
-  --border: #30363d; --border-soft: #21262d;
-  --text: #e6edf3; --muted: #8b949e;
-  --green: #3fb950; --red: #f85149; --amber: #d29922;
-  --blue: #58a6ff; --purple: #a371f7; --cyan: #39c5cf;
+  --bg: #f4f7fb; --card: #ffffff; --card2: #f8fafc;
+  --border: #d8e1ee; --border-soft: #e8eef6;
+  --text: #172033; --muted: #5f6f86;
+  --green: #15803d; --red: #dc2626; --amber: #b45309;
+  --blue: #2563eb; --purple: #7c3aed; --cyan: #0e7490;
 }
 /* Gradio 自己用一套 CSS 变量控制配色，逐个覆盖元素压不住，
-   必须把这些变量本身改掉，输入框、卡片、边框才会整体变深。 */
+   必须把这些变量本身改掉，输入框、卡片、边框才会整体变浅。 */
 .gradio-container, gradio-app, :root {
-  --body-text-color: #e6edf3;
-  --body-text-color-subdued: #8b949e;
-  --body-background-fill: #0d1117;
-  --background-fill-primary: #161b22;
-  --background-fill-secondary: #0d1117;
-  --block-background-fill: #161b22;
-  --block-border-color: #30363d;
+  --body-text-color: #172033;
+  --body-text-color-subdued: #5f6f86;
+  --body-background-fill: #f4f7fb;
+  --background-fill-primary: #ffffff;
+  --background-fill-secondary: #f4f7fb;
+  --block-background-fill: #ffffff;
+  --block-border-color: #d8e1ee;
   --block-label-background-fill: transparent;
-  --block-label-text-color: #8b949e;
-  --block-title-text-color: #e6edf3;
-  --input-background-fill: #0d1117;
-  --input-border-color: #30363d;
-  --border-color-primary: #30363d;
-  --border-color-accent: #58a6ff;
-  --color-accent: #58a6ff;
-  --neutral-50: #161b22;
-  --neutral-100: #161b22;
-  --neutral-200: #30363d;
-  --neutral-300: #30363d;
-  --neutral-400: #6e7681;
-  --neutral-500: #8b949e;
-  --neutral-600: #b1bac4;
-  --neutral-700: #c9d1d9;
-  --neutral-800: #e6edf3;
-  --neutral-900: #e6edf3;
-  --neutral-950: #f0f6fc;
-  --code-background-fill: #0d1117;
-  color-scheme: dark;
+  --block-label-text-color: #5f6f86;
+  --block-title-text-color: #172033;
+  --input-background-fill: #ffffff;
+  --input-border-color: #cbd5e1;
+  --border-color-primary: #d8e1ee;
+  --border-color-accent: #2563eb;
+  --color-accent: #2563eb;
+  --neutral-50: #f8fafc;
+  --neutral-100: #f1f5f9;
+  --neutral-200: #e2e8f0;
+  --neutral-300: #cbd5e1;
+  --neutral-400: #94a3b8;
+  --neutral-500: #64748b;
+  --neutral-600: #475569;
+  --neutral-700: #334155;
+  --neutral-800: #1e293b;
+  --neutral-900: #0f172a;
+  --neutral-950: #020617;
+  --code-background-fill: #f8fafc;
+  color-scheme: light;
 }
-.gradio-container { background: var(--bg) !important; max-width: 1320px !important; }
+.gradio-container { background: var(--bg) !important; max-width: 1500px !important;
+                     padding: 12px 14px !important; }
 .gradio-container .block { padding: 8px 0; }
-body { background: #0d1117; }
+body { background: var(--bg); }
 
 /* ---- 卡片与顶栏 ---- */
 #header { padding: 14px 18px; background: var(--card); border: 1px solid var(--border);
@@ -177,7 +190,7 @@ body { background: #0d1117; }
 #logo-wrap { display: flex; align-items: center; gap: 10px; }
 #logo-mark { width: 30px; height: 30px; border-radius: 7px; display: flex;
              align-items: center; justify-content: center;
-             background: rgba(88,166,255,.13); border: 1px solid rgba(88,166,255,.35);
+             background: #eff6ff; border: 1px solid #bfdbfe;
              color: var(--blue); flex: none; }
 #logo { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 15px;
         font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
@@ -216,20 +229,17 @@ h3::before { content: ""; display: inline-block; width: 3px; height: 11px;
 
 /* ---- 状态点 / 徽章 ---- */
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-       margin-right: 6px; vertical-align: 1px; background: #6e7681; }
-.dot-run { background: var(--amber); box-shadow: 0 0 0 3px rgba(210,153,34,.18); }
-.dot-ok { background: var(--green); box-shadow: 0 0 0 3px rgba(63,185,80,.16); }
-.dot-bad { background: var(--red); box-shadow: 0 0 0 3px rgba(248,81,73,.16); }
+       margin-right: 6px; vertical-align: 1px; background: #94a3b8; }
+.dot-run { background: var(--amber); box-shadow: 0 0 0 3px #fef3c7; }
+.dot-ok { background: var(--green); box-shadow: 0 0 0 3px #dcfce7; }
+.dot-bad { background: var(--red); box-shadow: 0 0 0 3px #fee2e2; }
 .chip { display: inline-flex; align-items: center; font-family: ui-monospace,
         SFMono-Regular, Consolas, monospace; font-size: 12px; padding: 4px 11px;
         border-radius: 999px; border: 1px solid var(--border);
         background: var(--card); color: var(--text); }
-.chip-run { border-color: rgba(210,153,34,.45); background: rgba(210,153,34,.12);
-            color: #e3b341; }
-.chip-ok { border-color: rgba(63,185,80,.45); background: rgba(63,185,80,.12);
-           color: #56d364; }
-.chip-bad { border-color: rgba(248,81,73,.45); background: rgba(248,81,73,.12);
-            color: #ff7b72; }
+.chip-run { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+.chip-ok { border-color: #86efac; background: #ecfdf5; color: #166534; }
+.chip-bad { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
 
 /* ---- 表格 ---- */
 table.tbl { width: 100%; border-collapse: collapse; font-size: 13px;
@@ -265,7 +275,7 @@ table.tbl tr.row-branch td:first-child { padding-left: 22px; }
 
 /* ---- 耗时条 ---- */
 .bar { display: block; width: 100%; height: 4px; margin-top: 5px; min-width: 60px; }
-.bar-bg { fill: #21262d; }
+.bar-bg { fill: #e2e8f0; }
 table.tbl th:nth-child(4) { text-align: right; }
 
 /* ---- PSP 时间分布 ---- */
@@ -283,10 +293,8 @@ table.tbl th:nth-child(4) { text-align: right; }
 .sw-test { background: var(--green); }
 
 /* ---- 缺陷等级标签 ---- */
-.t-critical { border-color: rgba(248,81,73,.45); background: rgba(248,81,73,.12);
-              color: #ff7b72; }
-.t-major { border-color: rgba(210,153,34,.45); background: rgba(210,153,34,.12);
-           color: #e3b341; }
+.t-critical { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+.t-major { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
 .t-minor { border-color: var(--border); background: var(--card2); color: var(--muted); }
 
 /* ---- 流程定义 ---- */
@@ -296,34 +304,35 @@ table.tbl th:nth-child(4) { text-align: right; }
        SFMono-Regular, Consolas, monospace; font-size: 11px; padding: 2px 7px;
        border-radius: 5px; border: 1px solid var(--border); background: var(--card2);
        color: var(--muted); }
-.tag-para { border-color: rgba(88,166,255,.4); background: rgba(88,166,255,.12);
-            color: #79c0ff; }
+.tag-para { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
 .cond { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px;
-        color: #79c0ff; background: rgba(88,166,255,.1); border: 1px solid rgba(88,166,255,.3);
+        color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe;
         border-radius: 5px; padding: 1px 6px; display: inline-block; margin-bottom: 3px; }
 
-/* ---- Gradio 自带控件深色化 ----
+/* ---- Gradio 自带控件浅色化 ----
    textarea 里的文字颜色要连 -webkit-text-fill-color 一起改，
-   只写 color 会被浏览器默认的填充色压掉，看起来就是黑底黑字。 */
-input, textarea { background: var(--card2) !important; color: var(--text) !important;
+   只写 color 会被浏览器默认的填充色压住。 */
+input:not([type="checkbox"]):not([type="radio"]), textarea {
+                  background: var(--card2) !important; color: var(--text) !important;
                   -webkit-text-fill-color: var(--text) !important;
                   caret-color: var(--blue) !important;
                   border: 1px solid var(--border) !important; border-radius: 8px !important;
                   font-family: ui-monospace, SFMono-Regular, Consolas, monospace !important; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--green) !important; }
 textarea::placeholder, input::placeholder {
-    color: #6e7681 !important; -webkit-text-fill-color: #6e7681 !important; }
+    color: #7c8da4 !important; -webkit-text-fill-color: #7c8da4 !important; }
 label, .block-label, span[data-testid="block-info"] { color: var(--muted) !important; }
-#run-btn { background: #238636 !important; border: 1px solid rgba(240,246,252,.1) !important;
+#run-btn { background: #15803d !important; border: 1px solid #166534 !important;
            color: #fff !important; border-radius: 8px !important; }
-#run-btn:hover { background: #2ea043 !important; }
+#run-btn:hover { background: #166534 !important; }
 #clear-btn { background: var(--card) !important; border: 1px solid var(--border) !important;
              color: var(--text) !important; border-radius: 8px !important; }
-/* 代码区：Gradio 的 Code 组件在空值时是一块浅色占位，非空时是编辑器，两处都要压深 */
+/* 代码区：Gradio 的 Code 组件在空值和编辑器两种状态下都保持清晰边框。 */
 #code-block { background: var(--card2) !important; border: 1px solid var(--border) !important;
               border-radius: 8px !important; }
 #code-block .empty, #code-block [aria-label="Empty value"] {
     background: var(--card2) !important; color: var(--muted) !important; }
-#code-block .empty svg { color: #30363d !important; }
+#code-block .empty svg { color: #cbd5e1 !important; }
 #code-block textarea, #code-block pre, #code-block code {
     background: var(--card2) !important; color: var(--text) !important;
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace !important; }
@@ -334,7 +343,78 @@ label, .block-label, span[data-testid="block-info"] { color: var(--muted) !impor
 .gr-markdown code { background: var(--card2) !important; border: 1px solid var(--border);
                     border-radius: 5px; }
 .gr-markdown h2, .gr-markdown h3, .gr-markdown strong { color: var(--text) !important; }
+
+/* ---- 实时编排图（SVG，由 ui/graph.py 从 YAML + trace 生成） ---- */
+.wf-shell { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+            padding: 10px 12px 8px; overflow: hidden; }
+.wf-head { display: flex; justify-content: space-between; align-items: center;
+           padding: 0 2px 2px; }
+.wf-kicker { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px;
+             letter-spacing: .12em; color: var(--muted); }
+.wf-run-text { font-size: 11px; color: var(--muted); }
+.wf-scroll { overflow-x: auto; padding: 2px 0; }
+.wf-canvas { display: block; width: 100% !important; max-width: 100% !important;
+             min-width: 0; height: auto;
+             font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+.wf-edge { fill: none; stroke: #30363d; stroke-width: 1.6; stroke-linecap: round;
+           stroke-linejoin: round; }
+.wf-edge-group.is-back .wf-edge { stroke-dasharray: 5 5; }
+.wf-edge-group.is-used .wf-edge { stroke: var(--blue); stroke-width: 2; }
+.wf-arrow { fill: #30363d; }
+.wf-edge-group.is-used .wf-arrow { fill: var(--blue); }
+.wf-edge-label-bg { fill: var(--card2); stroke: #21262d; stroke-width: 1; }
+.wf-edge-label { fill: #6e7681; font-size: 11px; }
+.wf-edge-group.is-used .wf-edge-label { fill: #79c0ff; }
+.wf-edge-group.is-used .wf-edge-label-bg { stroke: rgba(88,166,255,.38); }
+.wf-node .wf-box { fill: var(--card2); stroke: var(--border); stroke-width: 1.2; }
+.wf-node.is-done .wf-box { fill: #0f2118; stroke: rgba(63,185,80,.62); }
+.wf-node.is-active .wf-box { fill: #201a0d; stroke: var(--amber); stroke-width: 2;
+                             animation: wfPulse 1.6s ease-in-out infinite; }
+.wf-node.is-failed .wf-box { fill: #261416; stroke: var(--red); }
+.wf-branch rect { fill: var(--card); stroke: #21262d; stroke-width: 1; }
+.wf-branch.is-done rect { stroke: rgba(63,185,80,.5); }
+.wf-branch.is-active rect { stroke: var(--amber); }
+.wf-branch.is-failed rect { stroke: var(--red); }
+.wf-dot { fill: #484f58; }
+.wf-node.is-done .wf-dot, .wf-branch.is-done .wf-dot { fill: var(--green); }
+.wf-node.is-active .wf-dot, .wf-branch.is-active .wf-dot { fill: var(--amber); }
+.wf-node.is-failed .wf-dot, .wf-branch.is-failed .wf-dot { fill: var(--red); }
+.wf-id { fill: #6e7681; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+         font-size: 9.5px; letter-spacing: .04em; }
+.wf-title { fill: var(--text); font-size: 15px; font-weight: 600; }
+.wf-sub { fill: var(--muted); font-size: 10px; }
+.wf-metric { fill: #6e7681; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+             font-size: 9.5px; }
+.wf-count { fill: #6e7681; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 9px; }
+.wf-branch-title { fill: var(--text); font-size: 12.5px; font-weight: 600; }
+.wf-node.is-active .wf-title { fill: #f0c674; }
+.wf-node.is-failed .wf-title { fill: #ff7b72; }
+.wf-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+             padding: 8px 2px 2px; border-top: 1px solid var(--border-soft);
+             color: var(--muted); font-size: 11px; }
+.wf-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.wf-legend-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+                 background: #484f58; }
+.wf-legend-dot.is-done { background: var(--green); }
+.wf-legend-dot.is-active { background: var(--amber); }
+.wf-legend-dot.is-failed { background: var(--red); }
+.wf-legend-line { display: inline-block; width: 22px; height: 0; border-top: 2px solid #30363d; }
+.wf-legend-line.is-used { border-color: var(--blue); }
+.wf-legend-line.is-back { border-top-style: dashed; }
+.wf-legend-note { margin-left: auto; color: #6e7681; font-size: 10px; }
+@keyframes wfPulse {
+  0%, 100% { stroke-opacity: 1; }
+  50% { stroke-opacity: .45; }
+}
+@media (max-width: 760px) {
+  .wf-legend-note { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-node.is-active .wf-box { animation: none; }
+}
 """
+CUSTOM_CSS += "\n" + WORKBENCH_CSS
 
 
 class LiveTrace(Trace):
@@ -469,7 +549,11 @@ def _test_stat(state: dict) -> tuple:
     if not state.get("test_cases"):
         return ("未执行", "v-dim", "")
     ok = state.get("tests_passed")
-    return (state.get("test_summary", "—"), "v-ok" if ok else "v-bad",
+    cases = state.get("test_cases") or []
+    passed = sum(1 for case in cases if case.get("status") == "PASS")
+    # 统计格很窄，只放"通过数/总数"；右侧颜色与"结果"格已经表达是否通过。
+    compact = f"{passed}/{len(cases)}"
+    return (compact, "v-ok mid" if ok else "v-bad mid",
             " is-ok" if ok else " is-bad")
 
 
@@ -673,23 +757,31 @@ def render_defect_table_ui(log) -> str:
 
 # ---------- 运行 ----------
 
-def run_workflow(requirement: str):
+def run_workflow(requirement: str, demo_mode: bool = False):
+    demo_mode = bool(demo_mode)
     requirement = (requirement or "").strip()
     if not requirement:
-        # 留空就直说，不要偷偷拿一句默认需求顶上
-        yield (chip("请先填写需求描述", ""), render_track([]), render_stats(None),
-               "", "", "", "")
-        return
+        if not demo_mode:
+            # 真实模式留空就直说，不偷偷拿一句默认需求顶上。
+            yield (chip("请先填写需求描述", ""),
+                   render_orchestration(meta={"mode": "real", "requirement": ""}),
+                   render_track([]),
+                   render_stats(None), "", "", "", "", "")
+            return
+        # 离线演示使用确定性的内置需求，方便零配置一键复现。
+        requirement = DEMO_REQUIREMENT
 
     engine = WorkflowEngine(trace=LiveTrace(), verbose=False)
-    engine.load_from_yaml(str(CONFIG_PATH), AGENT_REGISTRY)
+    registry = build_mock_registry() if demo_mode else AGENT_REGISTRY
+    engine.load_from_yaml(str(CONFIG_PATH), registry)
 
     outcome = {}
 
     def worker():
         try:
             outcome["state"] = engine.run({"requirement": requirement})
-            outcome["paths"] = engine.save_trace(ROOT / "runs")
+            trace_base = ROOT / "runs" / "mock" if demo_mode else ROOT / "runs"
+            outcome["paths"] = engine.save_trace(trace_base)
         except Exception as e:  # noqa: BLE001 —— 界面层要把异常展示给用户
             outcome["error"] = f"{type(e).__name__}: {e}"
 
@@ -701,31 +793,51 @@ def run_workflow(requirement: str):
         time.sleep(0.2)
         while not engine.trace.queue.empty():
             seen.append(engine.trace.queue.get())
-        yield (chip(f"运行中 · 已完成 {len(seen)} 步", "run"),
-               render_track(seen), render_stats(None), render_psp(None),
-               render_tests(None), "", "", "")
+        run_label = f"{'演示' if demo_mode else '运行'}中 · {len(seen)} 条"
+        elapsed_so_far = sum(float(r.get("duration_ms") or 0) for r in seen
+                             if "/" not in r.get("node", ""))
+        workbench = render_orchestration(
+            seen, running=True,
+            meta={"mode": "demo" if demo_mode else "real",
+                  "requirement": requirement, "elapsed_ms": elapsed_so_far})
+        yield (chip(run_label, "run"),
+               workbench, render_track(seen),
+               render_stats(None), render_psp(None), render_tests(None),
+               "", "", "")
     thread.join()
 
     if "error" in outcome:
-        yield (chip("执行中断", "bad"), render_track(seen),
-               render_stats({}, outcome["error"]), render_psp(None),
-               render_tests(None), "", "", "")
+        yield (chip("执行中断", "bad"),
+               render_orchestration(
+                   seen, meta={"mode": "demo" if demo_mode else "real",
+                               "requirement": requirement}),
+               render_track(seen), render_stats({}, outcome["error"]),
+               render_psp(None), render_tests(None), "", "", "")
         return
 
     state = outcome["state"]
     label = "通过" if state.get("passed") else "未通过"
     if state.get("degraded"):
         label += "（解析降级）"
+    if demo_mode:
+        label = "演示" + label
     psp = render_psp(summarize(state, engine.last_trace.records),
                      state.get("defect_log"))
+    workbench = render_orchestration(
+        seen, state=state,
+        meta={"mode": "demo" if demo_mode else "real",
+              "requirement": requirement,
+              "elapsed_ms": engine.last_trace.duration_ms})
     yield (chip(label, "ok" if state.get("passed") else "bad"),
-           render_track(seen), render_stats(state), psp, render_tests(state),
-           state.get("review", ""), state.get("code", ""), state.get("tests", ""))
+           workbench, render_track(seen),
+           render_stats(state), psp, render_tests(state), state.get("review", ""),
+           state.get("code", ""), state.get("tests", ""))
 
 
 def reset():
-    return (chip("就绪", ""), render_track([]), render_stats(None),
-            render_psp(None), render_tests(None), "", "", "")
+    return (chip("就绪", ""), render_orchestration(), render_track([]),
+            render_stats(None), render_psp(None), render_tests(None),
+            "", "", "")
 
 
 def build_ui():
@@ -749,10 +861,19 @@ def build_ui():
         requirement = gr.Textbox(
             label="需求描述", lines=3, value="", placeholder=PLACEHOLDER,
         )
+        demo_toggle = gr.Checkbox(
+            label="离线演示（不调用 LLM）",
+            value=False,
+            info="使用内置桩 Agent 跑同一份 YAML 与引擎；不用密钥，固定三轮覆盖两种回炉。",
+        )
 
         with gr.Row():
             run_btn = gr.Button("运行审查流程", elem_id="run-btn", scale=5)
             clear_btn = gr.Button("清空", elem_id="clear-btn", scale=1)
+
+        gr.Markdown("### 任务编排工作台")
+        graph_box = gr.HTML(render_orchestration(), elem_id="workbench",
+                            js_on_load=WORKBENCH_JS, apply_default_css=False)
 
         gr.Markdown("### 运行结果")
         stats = gr.HTML(render_stats(None))
@@ -781,9 +902,9 @@ def build_ui():
         tests_code = gr.Code(language="python", value="", elem_id="code-block",
                              show_label=False)
 
-        outputs = [status, track, stats, psp_box, tests_box,
+        outputs = [status, graph_box, track, stats, psp_box, tests_box,
                    review_md, code_out, tests_code]
-        run_btn.click(fn=run_workflow, inputs=[requirement], outputs=outputs)
+        run_btn.click(fn=run_workflow, inputs=[requirement, demo_toggle], outputs=outputs)
         clear_btn.click(fn=reset, outputs=outputs)
     return demo
 

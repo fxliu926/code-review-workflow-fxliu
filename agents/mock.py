@@ -13,9 +13,22 @@
           → analyze(第 2 轮：审查放行) → test(用例失败) → fix
           → analyze(第 3 轮：审查放行) → test(全部通过) → done
 """
+from agents.aggregator import merge_issues
 from agents.tester import run_tests
 
 DEMO_REQUIREMENT = "写一个函数，返回列表中最大的元素，需要处理空列表和非法入参"
+
+
+def build_mock_registry() -> dict:
+    """构造离线 Agent 注册表：流程配置与引擎不变，只替换 Agent 实现。"""
+    return {
+        "coder": mock_coder,
+        "reviewer": mock_reviewer,
+        "linter": mock_linter,
+        "fixer": mock_fixer,
+        "tester": mock_tester,
+        "merge_issues": merge_issues,
+    }
 
 # 第一版：直接用内置 max()，空列表会抛 ValueError，非列表入参行为也不明确
 V1 = '''def find_max(numbers):

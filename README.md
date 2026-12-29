@@ -8,6 +8,12 @@
 
 流程本身由 YAML 描述，引擎通用；加一个 Agent 只需要改配置，不用改引擎。
 
+![离线演示完成后的任务编排工作台](docs/screenshots/workflow-demo-complete.png)
+
+> 图为不调用 LLM 的三轮离线演示完成态：7 个阶段、32 张任务卡，蓝色是本次真实走过的路径，
+> 琥珀色虚线是回炉回边；右侧是输入 / 运行产物 / 本地工具。空状态、零密钥操作和逐项验收见
+> [Homework2 复盘与验收报告](docs/Homework2-验收报告.md)，打包与评审说明见 [提交清单](docs/提交清单.md)。
+
 ## 快速开始
 
 ```bash
@@ -18,8 +24,9 @@ python -m venv venv
 venv\Scripts\activate                  # Linux / macOS: source venv/bin/activate
 pip install -r requirements.txt
 
-pytest tests/ -q                       # 202 条，不需要密钥
+pytest tests/ -q                       # 221 条，不需要密钥
 python main.py --mock                  # 不需要密钥，跑完整流程（3 轮两种回炉）
+python verify.py                       # AI / 评审一键实跑验收，输出 JSON 事实
 ```
 
 要用真实 LLM 跑，把 `.env.example` 复制成 `.env`、填入密钥，再：
@@ -55,10 +62,23 @@ python ui/app.py                       # 可视化界面 → http://127.0.0.1:78
   Quality（缺陷数、修复率、缺陷密度）/ Schedule（轮次预算）；
   并追踪每个缺陷在哪一轮发现、有没有修好
 - **错误恢复**：节点级重试，失败策略可配（中断 / 跳过 / 转去兜底节点）
-- **可视化界面**：实时展示执行状态、耗时、轮次与跳转；
-  并按 YAML 自动生成流程定义表（节点 / 并行分支 / 条件跳转 / 失败策略）
-- **单元测试**：202 条，覆盖引擎、并行执行、条件求值、轨迹、审查解析、
-  输出清洗、回炉循环、测试执行与责任归属、离线桩流程、PSP 度量
+- **任务编排工作台**：7 个阶段泳道、32 张真实任务卡，覆盖需求接入 → 实现与快照 →
+  并行审查 → 质量闸门 → 修复回炉 → 测试闭环 → 交付归档；每张卡都有状态、类型、
+  指标和可点开的详情，不是只有五个大节点的示意图
+- **可交互的工作视图**：点阵画布支持缩放 / 平移 / 适应 / 1:1 / 全屏，左侧图标可聚焦阶段，
+  默认以约 67% 适应画布、边框收紧到 560px 高；右侧「运行现场」默认收起，
+  点页签后悬浮展开，不挤压任务卡尺寸
+- **浅色高对比界面**：白色卡片、深色正文、蓝色实际路径、琥珀色回炉虚线；
+  输入框、表格、代码区、详情抽屉与 Gradio 控件统一浅色主题，投影和截图下也清楚
+- **实时遥测与回边**：顶部显示轮次、阻断 / 建议数、测试、任务进度、Trace 数与耗时；
+  审查打回、测试失败、新版再审三条回边在本次真实触发后高亮
+- **通用 YAML 拓扑图仍保留**：`ui/graph.py` 作为紧凑的配置拓扑渲染器，自动从任意
+  YAML 推导节点、分支与回边；工作台则是面向代码审查领域的精细任务视图
+- **界面离线演示**：勾选「离线演示（不调用 LLM）」即可零密钥跑完同一条流程，
+  不需要切换终端；真实模式与演示模式共享同一个引擎和同一份 YAML
+- **单元测试**：221 条，覆盖引擎、并行执行、条件求值、轨迹、审查解析、
+  输出清洗、回炉循环、测试执行与责任归属、离线桩流程、PSP 度量、界面渲染、
+  实时编排图与 32 节点工作台
 - **离线可跑**：没有 API key 也能跑通整条流程（`--mock`）与全部测试
 
 ## 流程
@@ -147,6 +167,7 @@ code → analyze(第 1 轮：审查报 Major) → fix
 | `examples/sample-run-palindrome.md` | 2 轮：测试失败驱动回炉，14 个用例最终全过 |
 | `examples/sample-run-camel-to-snake.md` | 触发了「测试里抄了被测代码」的剔除，报告里会写明剔了哪个 |
 | `examples/sample-run-mock.md` | 离线桩模式三轮跑出两种回炉，不需要密钥 |
+| `examples/sample-run-safe-divide.md` | 真实 LLM 一轮定稿：3 个非阻塞 Minor、18 个真实用例通过 |
 
 ### 可视化界面
 
@@ -155,7 +176,24 @@ python ui/app.py
 ```
 
 浏览器打开 http://127.0.0.1:7860 。填入需求后点「运行审查流程」，
-可以看到节点逐个亮起的执行轨迹，以及最后的审查意见和代码。
+先看到 7 个阶段、32 张任务卡的编排工作台，再往下看执行轨迹、PSP 度量与最终代码。
+
+工作台里可以做的事：
+
+- 拖动空白处平移，`Ctrl + 滚轮` 或底部 `− / +` 缩放；`适应` 回到全览，`1:1` 看原尺寸，`全屏` 进入专注视图。
+- 左侧图标可一键聚焦「并行审查」「测试闭环」「交付与产物」；
+- 点击任意任务卡打开详情抽屉：它读写了什么状态、动了哪个文件、为什么是这个状态；
+- 右侧「运行现场」页签展开后，同步显示需求、最终代码规模、审查结论、测试通过数、Trace 条数与本地工具；
+- 顶部遥测同步显示轮次、阻断 / 建议数、测试、任务进度、Trace 数和耗时。
+
+32 张卡是阶段、子步骤、工具调用、状态字段与产物的**工作分解**，不是 32 个独立 Agent；
+卡片上的 `AGENT / TOOL / RULE / STATE / ARTIFACT` 标签明确区分了它们的真实身份。
+界面没有从其他项目复制素材或代码；参考的只是“多阶段泳道 + 任务卡 + 工作视图”这一通用产品形态。
+
+没有 API key、或只是想把编排过程完整演示给别人看时，勾选「离线演示（不调用 LLM）」，
+需求框可以留空（会使用内置的 `find_max` 需求）。它用桩 Agent 跑同一份
+`config/workflow.yaml` 和同一个引擎，固定三轮覆盖“审查打回”和“测试打回”两种回环；
+测试执行仍是真实子进程，不是预录动画。
 
 ## 测试
 
@@ -163,7 +201,20 @@ python ui/app.py
 pytest tests/ -q
 ```
 
-202 条，**不需要 API key 也能全部跑通**（LLM 一律用桩替换，不产生调用费用）。
+221 条，**不需要 API key 也能全部跑通**（LLM 一律用桩替换，不产生调用费用）。
+
+### 给评审 AI / 老师的实跑顺序
+
+```powershell
+.\venv\Scripts\python.exe verify.py
+.\venv\Scripts\python.exe -m pytest tests/ -q
+.\venv\Scripts\python.exe main.py --mock
+```
+
+`verify.py` 会真实加载 `config/workflow.yaml`、运行同一个 `WorkflowEngine`、调用桩 Agent，
+并让 `CodeRunner` 真跑生成的单元测试；随后输出 JSON：五个 Agent、两分支并行、
+三轮、审查 / 测试两种回炉、14 条 Trace、4 个用例全过。结果不是预填的，任一项不符会返回非 0。
+`runs/acceptance.json` 会保留本次事实方便复核。
 
 ## 项目结构
 
@@ -189,16 +240,23 @@ code-review-workflow-fxliu/
 │   ├── psp.py            PSP 度量：Size / Effort / Quality / Schedule + 缺陷追踪
 │   └── trace.py          执行轨迹记录与报告生成
 ├── config/workflow.yaml  流程定义
+├── verify.py             评审 AI / 老师的一键实跑验收脚本（不调 LLM，输出 JSON）
 ├── examples/             需求样例、早期版本存档与真实运行报告样例
+├── docs/                 Homework2 逐项验收报告与界面截图
 ├── ui/app.py             Gradio 可视化界面
-├── tests/                单元测试（202 条）
+├── ui/workbench.py       任务编排工作台：7 阶段 / 32 节点的数据模型与 HTML
+├── ui/workbench.css      工作台样式：泳道、卡片、侧栏、详情抽屉、状态动画
+├── ui/workbench.js       工作台交互：缩放 / 平移 / 聚焦 / 详情 / 全屏
+├── ui/graph.py           通用 YAML 拓扑渲染器：任意配置 → 紧凑 SVG
+├── tests/                单元测试（221 条）
 ├── main.py               命令行入口
 ├── README.md
 ├── Design.md             设计文档：架构、状态约定、错误处理、可扩展性
 └── CHANGELOG.md          迭代记录：每一轮改了什么、为什么改
 ```
 
-设计取舍与踩过的坑见 [Design.md](Design.md)，版本演进见 [CHANGELOG.md](CHANGELOG.md)。
+设计取舍与踩过的坑见 [Design.md](Design.md)，版本演进见 [CHANGELOG.md](CHANGELOG.md)，
+按 PPT 逐项对照与本次运行证据见 [Homework2 复盘与验收报告](docs/Homework2-验收报告.md)。
 
 ## 已知限制
 

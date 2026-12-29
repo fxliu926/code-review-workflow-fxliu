@@ -10,6 +10,7 @@ from agents.aggregator import merge_issues
 from agents.coder import coder_agent
 from agents.fixer import fixer_agent
 from agents.linter import linter_agent
+from agents.mock import DEMO_REQUIREMENT, build_mock_registry
 from agents.reviewer import reviewer_agent
 from agents.tester import tester_agent
 
@@ -23,25 +24,6 @@ AGENT_REGISTRY = {
 }
 
 DEFAULT_REQUIREMENT = "用 Python 写一个安全的除法函数，需要处理除数为零的情况"
-
-
-def build_mock_registry() -> dict:
-    """不需要 LLM 的 Agent 注册表。
-
-    流程和真实运行用的是同一份 YAML、同一个引擎，只把 Agent 实现换成桩。
-    没有 API key 也能端到端跑通，同时是"换 Agent 不动引擎"的可运行证据。
-    """
-    from agents.mock import (
-        mock_coder, mock_fixer, mock_linter, mock_reviewer, mock_tester,
-    )
-    return {
-        "coder": mock_coder,
-        "reviewer": mock_reviewer,
-        "linter": mock_linter,
-        "fixer": mock_fixer,
-        "tester": mock_tester,
-        "merge_issues": merge_issues,
-    }
 
 
 def main(argv=None) -> int:
@@ -59,7 +41,6 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     if args.mock:
-        from agents.mock import DEMO_REQUIREMENT
         registry = build_mock_registry()
         requirement = args.requirement or DEMO_REQUIREMENT
         print("[mock 模式] 不调用 LLM，用桩 Agent 跑同一份流程配置")

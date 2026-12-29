@@ -83,3 +83,19 @@ def test_render_tests_shows_broken_script_notice():
                          "test_note": "测试脚本自身错误（ModuleNotFoundError）：x"})
     assert "测试脚本自身错误" in html
     assert "不会因此判定代码不合格" in html
+
+
+def test_render_stats_uses_compact_test_summary():
+    """统计格只放得下一行，不能把完整测试报告原样塞进去折成三行。"""
+    state = {
+        "round": 3, "passed": True, "issue_counts": {},
+        "versions": [], "tests_passed": True,
+        "tests": "x",
+        "test_cases": [{"name": f"t{i}", "status": "PASS", "message": ""}
+                       for i in range(4)],
+        "test_summary": "4 通过 / 0 失败",
+    }
+    html = render_stats(state)
+    assert "4/4" in html
+    assert "4/4 通过" not in html
+    assert "4 通过 / 0 失败" not in html
